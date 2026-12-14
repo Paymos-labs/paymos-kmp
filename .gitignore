@@ -1,0 +1,7 @@
+.gradle/
+build/
+kotlin-js-store/
+.idea/
+*.iml
+.DS_Store
+out/

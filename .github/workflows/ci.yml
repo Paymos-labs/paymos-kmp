@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["17", "21"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Run JVM and JS checks
+        run: gradle check --no-daemon --stacktrace
+      - name: Verify local Maven Central staging layout
+        run: gradle publishAllPublicationsToLocalStagingRepository -Ppaymos.stagingDir="$RUNNER_TEMP/paymos-kmp-staging" --no-daemon
+      - name: Assert klibs.io tooling metadata and Maven Central artifacts
+        run: |
+          VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' build.gradle.kts)"
+          test -n "$VERSION"
+          ROOT="$RUNNER_TEMP/paymos-kmp-staging/io/paymos"
+          test -f "$ROOT/paymos-kmp/$VERSION/paymos-kmp-$VERSION-kotlin-tooling-metadata.json"
+          test -f "$ROOT/paymos-kmp/$VERSION/paymos-kmp-$VERSION.module"
+          test -f "$ROOT/paymos-kmp/$VERSION/paymos-kmp-$VERSION.pom"
+          test -f "$ROOT/paymos-kmp/$VERSION/paymos-kmp-$VERSION-sources.jar"
+          test -f "$ROOT/paymos-kmp/$VERSION/paymos-kmp-$VERSION-javadoc.jar"
+          test -f "$ROOT/paymos-kmp-jvm/$VERSION/paymos-kmp-jvm-$VERSION.jar"
+          test -f "$ROOT/paymos-kmp-jvm/$VERSION/paymos-kmp-jvm-$VERSION-sources.jar"
+          test -f "$ROOT/paymos-kmp-jvm/$VERSION/paymos-kmp-jvm-$VERSION-javadoc.jar"
+          test -f "$ROOT/paymos-kmp-js/$VERSION/paymos-kmp-js-$VERSION.klib"
+          test -f "$ROOT/paymos-kmp-js/$VERSION/paymos-kmp-js-$VERSION-sources.jar"
+          test -f "$ROOT/paymos-kmp-js/$VERSION/paymos-kmp-js-$VERSION-javadoc.jar"
